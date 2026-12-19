@@ -1,12 +1,12 @@
 # TÜBİTAK RAG Projesi 🔬
 
-Google Gemini API kullanarak geliştirilmiş, belge tabanlı Soru-Cevap (RAG) sistemi.
+Gemini API kullanarak geliştirilmiş, belge tabanlı Soru-Cevap (RAG) sistemi.
 
 ## 🎯 Özellikler
 
 - ✅ PDF belgelerinden otomatik bilgi çıkarma
 - ✅ FAISS vektör veritabanı ile hızlı arama
-- ✅ Google Gemini 2.5 Flash ile doğal dil işleme
+- ✅ Gemini ile yanıt üretimi (Groq da seçilebilir)
 - ✅ Streamlit ile modern web arayüzü
 - ✅ Halüsinasyon önleme mekanizması
 - ✅ Kaynak belge referansları
@@ -14,8 +14,8 @@ Google Gemini API kullanarak geliştirilmiş, belge tabanlı Soru-Cevap (RAG) si
 ## 📋 Gereksinimler
 
 - Python 3.10 veya üzeri
-- Google Gemini API Key
-- İnternet bağlantısı (API çağrıları için)
+- Gemini API Key
+- İnternet bağlantısı (API çağrıları ve ilk açılışta yaklaşık 2 GB'lık bge-m3 modeli için)
 
 ## 🚀 Kurulum
 
@@ -40,18 +40,18 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Google API Key Ayarlayın
+### 4. Gemini API Key Ayarlayın
 
 #### Yöntem 1: Environment Variable (Önerilen)
 ```bash
 # Windows PowerShell:
-$env:GOOGLE_API_KEY="your_api_key_here"
+$env:GEMINI_API_KEY="your_api_key_here"
 
 # Windows CMD:
-set GOOGLE_API_KEY=your_api_key_here
+set GEMINI_API_KEY=your_api_key_here
 
 # Linux/Mac:
-export GOOGLE_API_KEY="your_api_key_here"
+export GEMINI_API_KEY="your_api_key_here"
 ```
 
 #### Yöntem 2: .env Dosyası
@@ -63,7 +63,7 @@ copy .env.example .env
 ```
 
 **API Key Nasıl Alınır?**
-1. https://makersuite.google.com/app/apikey adresine gidin
+1. https://aistudio.google.com/apikey adresine gidin
 2. Google hesabınızla giriş yapın
 3. "Create API Key" butonuna tıklayın
 4. Oluşturulan key'i kopyalayın
@@ -72,6 +72,9 @@ copy .env.example .env
 ```bash
 # data/ klasörü otomatik oluşturulacaktır
 # PDF dosyalarınızı data/ klasörüne kopyalayın
+
+# Ya da Sayıştay denetim raporlarını indirin (yaklaşık 90 rapor):
+python rapor_indir.py
 ```
 
 ## 💻 Kullanım
@@ -101,6 +104,12 @@ Tarayıcınızda otomatik olarak `http://localhost:8501` açılacaktır.
 rag-tubitak-project/
 │
 ├── app.py                  # Ana uygulama dosyası
+├── istem.py                # Yanıt istemi ve kaynak gösterimi
+├── seffaflik.py            # Şeffaflık puanı hesaplama
+├── degerlendirme.py        # Recall@k, MRR, EM, F1 ve Groundedness ölçümü
+├── seffaflik_raporu.py     # Rapor bazında şeffaflık puanları
+├── rapor_indir.py          # Sayıştay raporlarını data/ klasörüne indirir
+├── tests/                  # pytest testleri
 ├── requirements.txt        # Python bağımlılıkları
 ├── .env.example           # API key şablon dosyası
 ├── README.md              # Bu dosya
@@ -123,26 +132,47 @@ rag-tubitak-project/
 
 ```python
 # LLM Modeli
-self.llm = ChatGoogleGenerativeAI(
-    model="gemini-1.5-flash",  # veya "gemini-1.5-pro"
-    temperature=0.3,            # 0.0-1.0 arası (düşük = daha tutarlı)
-)
+# Yanıt modeli kodda değil, .env dosyasında seçilir:
+# LLM_PROVIDER=gemini
+# LLM_MODEL=gemini-3.5-flash-lite
 
 # Chunk Ayarları
 text_splitter = RecursiveCharacterTextSplitter(
-    chunk_size=1000,      # Her parça boyutu
-    chunk_overlap=200,    # Parçalar arası örtüşme
+    chunk_size=CHUNK_SIZE,        # .env, varsayılan 5000; Her parça boyutu
+    chunk_overlap=CHUNK_OVERLAP,  # .env, varsayılan 300; Parçalar arası örtüşme
 )
 
 # Retrieval Ayarları
 retriever=self.vectorstore.as_retriever(
-    search_kwargs={"k": 3}  # Kaç belge parçası getirileceği
+    search_kwargs={"k": 5}  # Kaç belge parçası getirileceği
 )
 ```
 
+## 📊 Şeffaflık Puanı
+
+`T = 0,25·A + 0,35·C + 0,20·R + 0,20·H` (A: Erişilebilirlik, C: Tutarlılık, R: Güncellik, H: Hesap Verebilirlik)
+
+Puan, getirilen her metin parçası için kurallarla hesaplanır. Güncellik sabit bir analiz yılına göre ölçülür
+(varsayılan 2026, `.env` içinde `ANALYSIS_YEAR` ile değişir).
+
+## 🧪 Test ve Değerlendirme
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+
+# Vektör veritabanı oluşturulduktan sonra, kontrol kümesiyle:
+python degerlendirme.py --gold goldset.csv --split test
+
+# Her raporun ortalama şeffaflık puanı:
+python seffaflik_raporu.py
+```
+
+Kontrol kümesinin sütunları `degerlendirme.py` dosyasının başında açıklanmıştır.
+
 ## ⚠️ Sorun Giderme
 
-### "GOOGLE_API_KEY bulunamadı" Hatası
+### "GEMINI_API_KEY bulunamadı" Hatası
 - API key'in doğru ayarlandığından emin olun
 - Terminal/PowerShell'i yeniden başlatın
 
@@ -152,7 +182,7 @@ retriever=self.vectorstore.as_retriever(
 - "Sistemi Başlat" butonuna tekrar tıklayın
 
 ### Yavaş Yanıt Süresi
-- `gemini-1.5-flash` yerine daha hızlı bir model kullanın
+- `LLM_MODEL` ile daha küçük bir model seçin (`python check_models.py` listeler)
 - `chunk_size` değerini düşürün
 - İnternet bağlantınızı kontrol edin
 
@@ -163,8 +193,8 @@ retriever=self.vectorstore.as_retriever(
 
 ## 📝 Notlar
 
-- **Veri Gizliliği**: Belgeler sadece yerel vektör veritabanında saklanır
-- **API Limitleri**: Google Gemini API'nin ücretsiz kotası vardır
+- **Veri Gizliliği**: Belgeler yerel vektör veritabanında saklanır; yanıt üretirken ilgili parçalar Gemini API'ye (seçildiyse Groq'a) gönderilir. Gemini'nin ücretsiz katmanında gönderilen içerik Google ürünlerini geliştirmek için kullanılabilir
+- **API Limitleri**: Gemini API'nin ücretsiz kotası sınırlıdır
 - **Performans**: İlk çalıştırmada vektör oluşturma biraz zaman alabilir
 - **Güncelleme**: Yeni PDF eklerseniz `vectorstore/` klasörünü silin ve sistemi yeniden başlatın
 
@@ -187,5 +217,5 @@ Sorun yaşarsanız:
 
 ---
 
-**Geliştirici Notu**: Bu proje LangChain, FAISS ve Google Gemini API'lerini kullanır. 
+**Geliştirici Notu**: Bu proje LangChain, FAISS ve Gemini API'sini kullanır. 
 Her bileşen modüler yapıda olup, ihtiyaca göre özelleştirilebilir.

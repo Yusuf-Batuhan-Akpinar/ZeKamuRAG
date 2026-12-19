@@ -7,18 +7,15 @@ echo ========================================
 echo.
 
 REM API Key kontrolü
-if "%GOOGLE_API_KEY%"=="" (
-    echo HATA: GOOGLE_API_KEY environment variable tanimlanmamis!
+if "%GEMINI_API_KEY%%GROQ_API_KEY%"=="" if not exist .env (
+    echo HATA: GEMINI_API_KEY tanimlanmamis ve .env dosyasi yok!
     echo.
-    echo Lutfen asagidaki komutu calistirin:
-    echo $env:GOOGLE_API_KEY="your_api_key_here"
+    echo .env.example dosyasini .env olarak kopyalayip anahtarinizi yazin:
+    echo copy .env.example .env
     echo.
     pause
     exit /b 1
 )
-
-echo API Key bulundu: %GOOGLE_API_KEY:~0,10%...
-echo.
 
 REM Streamlit uygulamasını başlat
 echo Streamlit uygulamasi baslatiliyor...

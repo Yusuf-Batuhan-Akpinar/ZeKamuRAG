@@ -1,17 +1,23 @@
+"""Seçili sağlayıcıda (.env) kullanılabilen modelleri listeler."""
 
-import google.generativeai as genai
-import os
 from dotenv import load_dotenv
+
+from llm import get_api_key, get_provider
 
 load_dotenv()
 
-api_key = os.getenv("GOOGLE_API_KEY")
-if not api_key:
-    print("Hata: GOOGLE_API_KEY bulunamadı. Lütfen environment variable olarak tanımlayın.")
-    exit(1)
-genai.configure(api_key=api_key)
+try:
+    key = get_api_key()
+except ValueError as e:
+    raise SystemExit(f"Hata: {e}")
 
-print("Available models:")
-for m in genai.list_models():
-  if 'generateContent' in m.supported_generation_methods:
-    print(m.name)
+print(f"Kullanılabilir modeller ({get_provider()}):")
+if get_provider() == "gemini":
+    from google import genai
+    for model in genai.Client(api_key=key).models.list():
+        if "generateContent" in (model.supported_actions or []):
+            print(model.name.removeprefix("models/"))
+else:
+    from groq import Groq
+    for model in Groq(api_key=key).models.list().data:
+        print(model.id)

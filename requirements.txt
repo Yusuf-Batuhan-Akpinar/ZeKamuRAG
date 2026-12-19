@@ -3,7 +3,8 @@
 # UI Framework
 streamlit>=1.40.0
 
-# Groq API
+# Yanıt modeli: Gemini (varsayılan) veya Groq
+langchain-google-genai>=4.0.0
 groq>=0.13.0
 
 # LangChain ve ilgili paketler
@@ -22,6 +23,9 @@ langchain-huggingface>=0.1.0
 
 # PDF İşleme
 pypdf>=4.0.0
+
+# Rapor indirme
+requests>=2.31.0
 
 # Çevre Değişkenleri
 python-dotenv>=1.0.0

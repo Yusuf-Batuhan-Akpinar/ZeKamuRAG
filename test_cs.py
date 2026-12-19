@@ -1,8 +1,8 @@
 import os, warnings
 warnings.filterwarnings("ignore")
-os.chdir(r"c:\Java yazılanlar\rag-tubitak-project")
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from langchain_community.document_loaders import PyPDFLoader, DirectoryLoader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 loader = DirectoryLoader("data", glob="**/*.pdf", loader_cls=PyPDFLoader, silent_errors=True, show_progress=False)
 docs = loader.load()

@@ -1,0 +1,18 @@
+{
+  "tarih": "2026-12-19",
+  "gomme_modeli": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "yanit_modeli": "gemini/gemini-3.5-flash-lite",
+  "soru_sayisi": 65,
+  "recall@1": 0.12307692307692308,
+  "recall@3": 0.16923076923076924,
+  "recall@5": 0.2,
+  "recall@10": 0.27692307692307694,
+  "mrr@10": 0.16282051282051282,
+  "belge_recall@1": 0.3384615384615385,
+  "belge_recall@3": 0.5846153846153846,
+  "belge_recall@5": 0.6461538461538462,
+  "belge_recall@10": 0.7230769230769231,
+  "em": 0.0,
+  "f1": 0.09187626424239792,
+  "groundedness": 0.6265927331227755
+}

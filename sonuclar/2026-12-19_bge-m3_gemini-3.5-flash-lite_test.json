@@ -1,0 +1,19 @@
+{
+  "tarih": "2026-12-19",
+  "indeks": "BAAI/bge-m3 5000/300",
+  "yanit_modeli": "gemini/gemini-3.5-flash-lite",
+  "soru_sayisi": 65,
+  "recall@1": 0.4461538461538462,
+  "recall@3": 0.7692307692307693,
+  "recall@5": 0.8615384615384616,
+  "recall@10": 0.9076923076923077,
+  "mrr@10": 0.6211721611721611,
+  "belge_recall@1": 0.9846153846153847,
+  "belge_recall@3": 1.0,
+  "belge_recall@5": 1.0,
+  "belge_recall@10": 1.0,
+  "em": 0.0,
+  "icerir": 0.8307692307692308,
+  "f1": 0.342914362258635,
+  "groundedness": 0.7736714605510632
+}
