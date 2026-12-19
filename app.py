@@ -4,11 +4,8 @@ Groq API ile Belge Tabanlı Soru-Cevap Sistemi
 """
 
 import streamlit as st
+import html
 import os
-import time
-import json
-import re
-import datetime
 from dotenv import load_dotenv
 from pathlib import Path
 
@@ -23,6 +20,8 @@ from langchain_community.vectorstores import FAISS
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
+
+from seffaflik import MAX_POINTS, calculate_transparency_score, display_page
 
 # Sayfa yapılandırması
 st.set_page_config(
@@ -372,83 +371,6 @@ Yanıt:"""
         
         return f"Sistem hazır ({len(documents)} belge, {len(chunks)} parça işlendi)"
     
-    def calculate_transparency_score(self, doc_content):
-        """
-        Gelişmiş Şeffaflık Puanı Hesaplama Algoritması
-        4 Temel Kriter: Erişilebilirlik, Hesap Verebilirlik, Güncellik, Tutarlılık
-        """
-        
-        scores = {
-            "accessibility": 0,
-            "accountability": 0,
-            "recency": 0,
-            "consistency": 0
-        }
-        
-        # 1. ERİŞİLEBİLİRLİK (Accessibility) - %25
-        # Metin yoğunluğu ve yapısal bütünlük kontrolü
-        char_count = len(doc_content)
-        if char_count > 500:
-            # Çok kısa metinler (OCR hatası veya boş sayfa) düşük puan alır
-            scores["accessibility"] = 25
-        elif char_count > 200:
-            scores["accessibility"] = 15
-        else:
-            scores["accessibility"] = 5
-            
-        # 2. HESAP VEREBİLİRLİK (Accountability) - %35
-        # Sayısal veri, para birimi ve denetim terimlerinin yoğunluğu
-        # Sayısal veri kontrolü (Regex ile sayıları bul)
-        numeric_density = len(re.findall(r'\d+', doc_content)) / (len(doc_content.split()) + 1)
-        
-        # Anahtar kelimeler
-        accountability_keywords = [
-            "bütçe", "gider", "gelir", "harcama", "denetim", "faaliyet", 
-            "performans", "hedef", "gerçekleşme", "sapma", "tl", "tutar", "%"
-        ]
-        keyword_count = sum(1 for k in accountability_keywords if k in doc_content.lower())
-        
-        if numeric_density > 0.05 and keyword_count > 3: # %5'ten fazla sayısal veri ve en az 3 anahtar kelime
-            scores["accountability"] = 35
-        elif numeric_density > 0.02 or keyword_count > 1:
-            scores["accountability"] = 20
-        else:
-            scores["accountability"] = 5
-            
-        # 3. GÜNCELLİK (Recency) - %20
-        # Metin içindeki yıl bilgilerini kontrol et
-        current_year = datetime.datetime.now().year
-        years_found = re.findall(r'20\d{2}', doc_content)
-        
-        if years_found:
-            # En güncel yılı bul
-            latest_year_in_doc = max([int(y) for y in years_found])
-            year_diff = current_year - latest_year_in_doc
-            
-            if year_diff <= 1: # Bu yıl veya geçen yıl
-                scores["recency"] = 20
-            elif year_diff <= 3: # Son 3 yıl
-                scores["recency"] = 10
-            else: # Eski veri
-                scores["recency"] = 5
-        else:
-            scores["recency"] = 0 # Tarih yoksa düşük puan
-            
-        # 4. TUTARLILIK (Consistency) - %20
-        # "Hedef" ve "Sonuç" kavramlarının birlikte geçmesi
-        has_target = any(x in doc_content.lower() for x in ["hedef", "amaç", "plan", "öngörü"])
-        has_result = any(x in doc_content.lower() for x in ["sonuç", "gerçekleşme", "tamamlanma", "çıktı"])
-        
-        if has_target and has_result:
-            scores["consistency"] = 20
-        elif has_target or has_result:
-            scores["consistency"] = 10
-        else:
-            scores["consistency"] = 5
-            
-        total_score = sum(scores.values())
-        return total_score, scores
-
     def query(self, question):
         """Soru sor ve cevap al"""
         
@@ -469,11 +391,11 @@ Yanıt:"""
             # Kaynak belgeler için şeffaflık analizi
             processed_sources = []
             for doc in source_docs:
-                total_score, details = self.calculate_transparency_score(doc.page_content)
+                total_score, details = calculate_transparency_score(doc.page_content)
                 processed_sources.append({
                     "content": doc.page_content,
                     "source": doc.metadata.get("source", "Bilinmeyen Belge"),
-                    "page": doc.metadata.get("page", 0),
+                    "page": display_page(doc.metadata),
                     "score": total_score,
                     "details": details
                 })
@@ -544,7 +466,7 @@ with st.sidebar:
     """)
     
     st.markdown("---")
-    st.caption("Powered by Google Gemini")
+    st.caption("Powered by Groq (gpt-oss-120b)")
 
 # Chat mesajlarını göster
 for message in st.session_state.messages:
@@ -582,18 +504,18 @@ if prompt := st.chat_input("Sorunuzu buraya yazın..."):
                             st.markdown(f"""
                             <div class="source-card">
                                 <div class="source-header">
-                                    KAYNAK {i+1}: {os.path.basename(doc['source'])} (Sayfa {doc['page']})
-                                    <span class="transparency-score {score_class}">Şeffaflık: {score}/100</span>
+                                    KAYNAK {i+1}: {html.escape(os.path.basename(doc['source']))} (Sayfa {doc['page']})
+                                    <span class="transparency-score {score_class}">Şeffaflık: {score:g}/100</span>
                                 </div>
                                 <div style="font-size: 0.8em; color: #C4C7C5; margin-bottom: 10px;">
                                     <b>Detaylar:</b> 
-                                    Erişilebilirlik: {details['accessibility']}/25 | 
-                                    Hesap Verebilirlik: {details['accountability']}/35 | 
-                                    Güncellik: {details['recency']}/20 | 
-                                    Tutarlılık: {details['consistency']}/20
+                                    Erişilebilirlik: {details['accessibility']:g}/{MAX_POINTS['accessibility']} | 
+                                    Hesap Verebilirlik: {details['accountability']:g}/{MAX_POINTS['accountability']} | 
+                                    Güncellik: {details['recency']:g}/{MAX_POINTS['recency']} | 
+                                    Tutarlılık: {details['consistency']:g}/{MAX_POINTS['consistency']}
                                 </div>
                                 <div style="font-size: 0.9em; color: #C4C7C5;">
-                                    {doc['content'][:300]}...
+                                    {html.escape(' '.join(doc['content'][:300].split()))}...
                                 </div>
                             </div>
                             """, unsafe_allow_html=True)
