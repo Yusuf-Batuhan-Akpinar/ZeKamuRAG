@@ -49,21 +49,22 @@ def test_kota_hatasi_anlasilir_mesaj_verir(rag_class):
 
 
 def test_api_anahtari_yoksa_hata(rag_class, monkeypatch):
-    monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    with pytest.raises(ValueError, match="GROQ_API_KEY"):
+    monkeypatch.setenv("LLM_PROVIDER", "")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    with pytest.raises(ValueError, match="GEMINI_API_KEY"):
         rag_class()
 
 
 def test_env_ornegi_koddaki_anahtari_icerir():
     text = (ROOT / ".env.example").read_text(encoding="utf-8")
-    assert "GROQ_API_KEY=" in text
-    assert "GOOGLE" not in text
+    assert "GEMINI_API_KEY=" in text
 
 
-def test_arayuz_kaynak_kartini_gosterir():
+def test_arayuz_kaynak_kartini_gosterir(monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "deneme-modeli")
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     assert not at.exception
-    assert "Groq" in at.sidebar.caption[0].value
+    assert "deneme-modeli" in at.sidebar.caption[0].value
 
     source = {
         "content": "<b>2025</b> bütçe",

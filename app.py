@@ -1,6 +1,6 @@
 """
 TÜBİTAK RAG Projesi - Ana Uygulama
-Groq API ile Belge Tabanlı Soru-Cevap Sistemi
+Belge Tabanlı Soru-Cevap Sistemi
 """
 
 import streamlit as st
@@ -12,7 +12,6 @@ from pathlib import Path
 # Çevre değişkenlerini yükle (.env dosyasından)
 load_dotenv()
 
-from langchain_groq import ChatGroq
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_community.document_loaders import PyPDFLoader, DirectoryLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -21,6 +20,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
 
+from llm import create_llm, get_api_key, get_model
 from seffaflik import MAX_POINTS, calculate_transparency_score, display_page
 
 # Sayfa yapılandırması
@@ -218,9 +218,7 @@ class RAGSystem:
         self.retriever = None
         
         # API Key kontrolü
-        self.api_key = os.getenv("GROQ_API_KEY")
-        if not self.api_key:
-            raise ValueError("GROQ_API_KEY environment variable bulunamadı! Lütfen .env dosyasını kontrol edin.")
+        get_api_key()  # anahtar yoksa, gömme modeli yüklenmeden hata verir
         
         # Embeddings - LOKAL model (bedava, sınırsız, Türkçe destekli)
         self.embeddings = HuggingFaceEmbeddings(
@@ -229,12 +227,8 @@ class RAGSystem:
             encode_kwargs={"normalize_embeddings": True}
         )
         
-        # LLM - Groq API (hızlı ve uygun fiyatlı)
-        self.llm = ChatGroq(
-            model="openai/gpt-oss-120b",
-            groq_api_key=self.api_key,
-            temperature=0.3
-        )
+        # LLM - sağlayıcı ve model .env dosyasından seçilir (bkz. llm.py)
+        self.llm = create_llm()
     
     def load_documents(self):
         """Data klasöründeki tüm PDF dosyalarını yükle"""
@@ -466,7 +460,7 @@ with st.sidebar:
     """)
     
     st.markdown("---")
-    st.caption("Powered by Groq (gpt-oss-120b)")
+    st.caption(f"Yanıt modeli: {get_model()}")
 
 # Chat mesajlarını göster
 for message in st.session_state.messages:

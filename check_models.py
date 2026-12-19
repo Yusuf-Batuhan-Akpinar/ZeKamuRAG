@@ -1,16 +1,23 @@
-"""Groq hesabında kullanılabilen modelleri listeler."""
-
-import os
+"""Seçili sağlayıcıda (.env) kullanılabilen modelleri listeler."""
 
 from dotenv import load_dotenv
-from groq import Groq
+
+from llm import get_api_key, get_provider
 
 load_dotenv()
 
-api_key = os.getenv("GROQ_API_KEY")
-if not api_key:
-    raise SystemExit("Hata: GROQ_API_KEY bulunamadı. Lütfen .env dosyasını kontrol edin.")
+try:
+    key = get_api_key()
+except ValueError as e:
+    raise SystemExit(f"Hata: {e}")
 
-print("Kullanılabilir modeller:")
-for model in Groq(api_key=api_key).models.list().data:
-    print(model.id)
+print(f"Kullanılabilir modeller ({get_provider()}):")
+if get_provider() == "gemini":
+    from google import genai
+    for model in genai.Client(api_key=key).models.list():
+        if "generateContent" in (model.supported_actions or []):
+            print(model.name.removeprefix("models/"))
+else:
+    from groq import Groq
+    for model in Groq(api_key=key).models.list().data:
+        print(model.id)
