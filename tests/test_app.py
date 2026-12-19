@@ -86,3 +86,19 @@ def test_arayuz_kaynak_kartini_gosterir(monkeypatch):
     assert "Tutarlılık: 17.5/35" in card
     assert "Hesap Verebilirlik: 20/20" in card
     assert "&lt;b&gt;2025" in card
+
+
+def test_ayarlari_farkli_indeks_kullanilmaz(rag_class, tmp_path):
+    from langchain_core.embeddings import DeterministicFakeEmbedding
+
+    def new_rag():
+        rag = rag_class.__new__(rag_class)
+        rag.vector_db_path = str(tmp_path)
+        rag.embeddings = DeterministicFakeEmbedding(size=4)
+        return rag
+
+    assert not new_rag().load_vectorstore()
+    new_rag().create_vectorstore([Document(page_content="metin")])
+    assert new_rag().load_vectorstore()
+    (tmp_path / "ayarlar.txt").write_text("başka-model 5000/300", encoding="utf-8")
+    assert not new_rag().load_vectorstore()

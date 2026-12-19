@@ -23,6 +23,12 @@ from langchain_core.runnables import RunnablePassthrough
 from llm import create_llm, get_api_key, get_model
 from seffaflik import MAX_POINTS, calculate_transparency_score, display_page
 
+# Arama ayarları. Değişirse indeks bir sonraki başlatmada yeniden oluşturulur.
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "").strip() or "BAAI/bge-m3"
+CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "").strip() or 5000)
+CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "").strip() or 300)
+INDEX_SETTINGS = f"{EMBEDDING_MODEL} {CHUNK_SIZE}/{CHUNK_OVERLAP}"
+
 # Sayfa yapılandırması
 st.set_page_config(
     page_title="Nexus AI - TÜBİTAK Bilgi Asistanı",
@@ -222,9 +228,8 @@ class RAGSystem:
         
         # Embeddings - LOKAL model (bedava, sınırsız, Türkçe destekli)
         self.embeddings = HuggingFaceEmbeddings(
-            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-            model_kwargs={"device": "cpu"},
-            encode_kwargs={"normalize_embeddings": True}
+            model_name=EMBEDDING_MODEL,  # ekran kartı varsa kendiliğinden kullanılır
+            encode_kwargs={"normalize_embeddings": True, "batch_size": 8}
         )
         
         # LLM - sağlayıcı ve model .env dosyasından seçilir (bkz. llm.py)
@@ -260,8 +265,8 @@ class RAGSystem:
         """Belgeleri küçük parçalara böl (chunking)"""
         
         text_splitter = RecursiveCharacterTextSplitter(
-            chunk_size=5000,   # Büyük chunk → daha az embedding isteği → rate limit sorunu azalır
-            chunk_overlap=300,  # Yeterli bağlam korunur
+            chunk_size=CHUNK_SIZE,
+            chunk_overlap=CHUNK_OVERLAP,
             length_function=len,
             separators=["\n\n", "\n", ". ", " ", ""]
         )
@@ -281,6 +286,7 @@ class RAGSystem:
                 embedding=self.embeddings
             )
             self.vectorstore.save_local(self.vector_db_path)
+            (Path(self.vector_db_path) / "ayarlar.txt").write_text(INDEX_SETTINGS, encoding="utf-8")
             st.success(f"✅ {total} parça başarıyla embed edildi ve kaydedildi!")
         except Exception as e:
             raise Exception(f"Embedding hatası: {str(e)}")
@@ -289,6 +295,11 @@ class RAGSystem:
     
     def load_vectorstore(self):
         """Kaydedilmiş vektör veritabanını yükle"""
+        
+        # Başka bir modelle veya parça boyutuyla oluşturulmuş indeks kullanılamaz
+        settings_file = Path(self.vector_db_path) / "ayarlar.txt"
+        if not settings_file.exists() or settings_file.read_text(encoding="utf-8") != INDEX_SETTINGS:
+            return False
         
         index_file = os.path.join(self.vector_db_path, "index.faiss")
         if os.path.exists(index_file):
