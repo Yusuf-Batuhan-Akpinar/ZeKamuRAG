@@ -104,6 +104,7 @@ Tarayıcınızda otomatik olarak `http://localhost:8501` açılacaktır.
 rag-tubitak-project/
 │
 ├── app.py                  # Ana uygulama dosyası
+├── istem.py                # Yanıt istemi ve kaynak gösterimi
 ├── seffaflik.py            # Şeffaflık puanı hesaplama
 ├── degerlendirme.py        # Recall@k, MRR, EM, F1 ve Groundedness ölçümü
 ├── seffaflik_raporu.py     # Rapor bazında şeffaflık puanları

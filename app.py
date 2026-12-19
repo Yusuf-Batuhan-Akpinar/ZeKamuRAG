@@ -20,6 +20,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
 
+from istem import PROMPT, format_context, show_sources
 from llm import create_llm, get_api_key, get_model
 from seffaflik import MAX_POINTS, calculate_transparency_score, display_page
 
@@ -323,27 +324,11 @@ class RAGSystem:
         
         self.retriever = self.vectorstore.as_retriever(search_kwargs={"k": 5})
         
-        # Prompt şablonu
-        prompt = ChatPromptTemplate.from_template(
-            """Sen Türkiye'deki kamu mali yönetimi ve denetim konularında uzman bir asistansın.
-Aşağıda sana verilen belge parçalarını dikkatlice oku ve soruyu bu bilgilere dayanarak yanıtla.
-Cevabın belgelerden çıkarılabilecek bilgilere dayanmalıdır.
-Eğer sorunun cevabı verilen belgelerde hiç geçmiyorsa, bunu belirt.
-
-Belge Parçaları:
-{context}
-
-Soru: {question}
-
-Yanıt:"""
-        )
-        
-        # LCEL zinciri
-        def format_docs(docs):
-            return "\n\n".join(doc.page_content for doc in docs)
+        # LCEL zinciri (istem: istem.py)
+        prompt = ChatPromptTemplate.from_template(PROMPT)
         
         self.rag_chain = (
-            {"context": self.retriever | format_docs, "question": RunnablePassthrough()}
+            {"context": self.retriever | format_context, "question": RunnablePassthrough()}
             | prompt
             | self.llm
             | StrOutputParser()
@@ -387,7 +372,7 @@ Yanıt:"""
             source_docs = self.retriever.invoke(question)
             
             # Cevabı üret
-            answer = self.rag_chain.invoke(question)
+            answer = show_sources(self.rag_chain.invoke(question), source_docs)
             
             # DEBUG: Eğer cevap bulunamadıysa, bağlamı kontrol et
             if not source_docs:

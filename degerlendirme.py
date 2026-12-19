@@ -10,8 +10,8 @@ Kontrol kümesi CSV sütunları:
     python degerlendirme.py --gold goldset.csv --split test --yanit   # LLM ölçütleri de
 
 Üretilen yanıtlar yanitlar.jsonl dosyasında saklanır: API kotası dolarsa aynı komut kaldığı yerden
-devam eder. Her yanıt, üretildiği model ve indeks ayarlarıyla kaydedilir; başka ayarların yanıtı kullanılmaz.
-Belgeler veya istem değişirse bu dosya silinmelidir.
+devam eder. Her yanıt, üretildiği model, indeks ve istemle kaydedilir; başka ayarların yanıtı kullanılmaz.
+Belgeler değişirse bu dosya silinmelidir.
 
 Önce uygulamada "Sistemi Başlat" ile vectorstore/ oluşturulmalıdır.
 """
@@ -30,6 +30,7 @@ from pathlib import Path, PureWindowsPath
 import numpy as np
 from langchain_core.embeddings import Embeddings
 
+from istem import PROMPT_VERSION, cited_docs, split_answer
 from seffaflik import display_page, tr_lower
 
 
@@ -206,7 +207,13 @@ def evaluate(gold, retrieve, answer=None, embed=None, workers=1, ks=(1, 3, 5, 10
     result[f"mrr@{max(ks)}"] = mean_reciprocal_rank(ranks)
     result.update({f"belge_recall@{k}": recall_at_k(document_ranks, k) for k in ks})
     if answer:
-        answers = map_parallel(answer, [g["question"] for g in gold], workers)
+        # Kaynak satırı ayrı ölçülür; yanıt ölçütlerine girmez
+        parts = [split_answer(a) for a in map_parallel(answer, [g["question"] for g in gold], workers)]
+        answers = [body for body, _ in parts]
+        result["atif_dogrulugu"] = sum(
+            first_hit_rank(cited_docs(numbers, docs[:context_size]), g) is not None
+            for (_, numbers), docs, g in zip(parts, retrieved, gold)
+        ) / len(gold)
         result["em"] = sum(exact_match(a, g["answer"]) for a, g in zip(answers, gold)) / len(gold)
         result["icerir"] = sum(contains_match(a, g["answer"]) for a, g in zip(answers, gold)) / len(gold)
         result["f1"] = sum(f1_score(a, g["answer"]) for a, g in zip(answers, gold)) / len(gold)
@@ -246,7 +253,7 @@ def main():
     if missing:
         print(f"UYARI: kontrol kümesindeki {len(missing)} belge indekste yok; bu sorular ıskalanmış sayılır.")
 
-    ask = cached_answers(rag.rag_chain.invoke, args.yanit_dosyasi, f"{get_model()} | {INDEX_SETTINGS}") if args.yanit else None
+    ask = cached_answers(rag.rag_chain.invoke, args.yanit_dosyasi, f"{get_model()} | {INDEX_SETTINGS} | {PROMPT_VERSION}") if args.yanit else None
     try:
         result = evaluate(
             gold,
@@ -263,6 +270,7 @@ def main():
         "tarih": date.today().isoformat(),
         "indeks": INDEX_SETTINGS,
         "yanit_modeli": f"{get_provider()}/{get_model()}" if args.yanit else None,
+        "istem": PROMPT_VERSION if args.yanit else None,
         **result,
     }
     print(json.dumps(result, ensure_ascii=False, indent=2))
