@@ -11,7 +11,10 @@ ENV/
 # Proje Spesifik
 .env
 data/*.pdf
+data/*.part
+data/*.log
 vectorstore/
+yanitlar.jsonl
 *.faiss
 *.pkl
 
